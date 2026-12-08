@@ -1,0 +1,46 @@
+name: Collect Mattermap PDF Sources
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Collect exact package metadata
+        run: |
+          mkdir -p sources
+          npm view @privyid/ghoulscript@0.1.0-alpha.4 --json > sources/ghoulscript-metadata.json
+          npm view @privyid/ghostscript@0.1.0-alpha.1 --json > sources/ghostscript-metadata.json
+
+      - name: Collect published packages
+        run: |
+          cd sources
+          npm pack @privyid/ghoulscript@0.1.0-alpha.4
+          npm pack @privyid/ghostscript@0.1.0-alpha.1
+
+      - name: Collect upstream Ghostscript source
+        run: |
+          git clone --depth 1 --branch ghostpdl-10.03.1 \
+            https://github.com/ArtifexSoftware/ghostpdl.git \
+            sources/ghostpdl
+          git -C sources/ghostpdl rev-parse HEAD > sources/ghostpdl-commit.txt
+          rm -rf sources/ghostpdl/.git
+
+      - name: Collect Ghoulscript source history
+        run: |
+          git clone https://github.com/privy-open-source/ghoulscript.git ghoulscript
+          git -C ghoulscript log --all --oneline > sources/ghoulscript-history.txt
+          git -C ghoulscript tag > sources/ghoulscript-tags.txt
+          git -C ghoulscript bundle create "$PWD/sources/ghoulscript-history.bundle" --all
+
+      - name: Save source collection
+        uses: actions/upload-artifact@v4
+        with:
+          name: mattermap-pdf-sources
+          path: sources/
+          retention-days: 7
