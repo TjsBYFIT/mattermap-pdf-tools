@@ -1,0 +1,55 @@
+name: Build Mattermap Ghostscript Engine
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install Ghostscript engine
+        run: |
+          mkdir mattermap-engine
+          cd mattermap-engine
+          npm init -y
+          npm install --save-exact @privyid/ghoulscript@0.1.0-alpha.4
+          npm install --save-dev vite
+
+      - name: Create browser entry
+        working-directory: mattermap-engine
+        run: |
+          echo "export { optimizePDF } from '@privyid/ghoulscript';" > engine.js
+          echo '<script type="module" src="/engine.js"></script>' > index.html
+          cat > vite.config.mjs <<'EOF'
+          import { defineConfig } from 'vite';
+          export default defineConfig({
+            base: './',
+            build: {
+              lib: {
+                entry: 'engine.js',
+                formats: ['es'],
+                fileName: 'engine'
+              }
+            }
+          });
+          EOF
+
+      - name: Build browser engine
+        working-directory: mattermap-engine
+        run: npx vite build
+
+      - name: Save engine and dependencies
+        uses: actions/upload-artifact@v4
+        with:
+          name: mattermap-ghostscript-engine
+          path: mattermap-engine/
+          include-hidden-files: true
